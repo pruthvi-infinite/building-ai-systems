@@ -1,63 +1,68 @@
-# Chapter 04 – Architecture
+# Chapter 04 – Architecture: Local Prompt Pipeline
 
-## High-level architecture
-
+## 1. Component architecture
 ```text
-          User inputs
-      (topic, audience, style)
-                |
-                v
-        ChatPromptTemplate
-       (format chat messages)
-                |
-                v
-        ChatGoogleGenerativeAI
-          (Gemini model)
-                |
-                v
-         StrOutputParser
-       (extract plain text)
-                |
-                v
-         Display response
++----------------------+
+|      User / CLI      |
++----------+-----------+
+           | topic, audience, style
+           v
++----------------------+
+|  ChatPromptTemplate  |
++----------+-----------+
+           v
++----------------------+
+|      ChatOllama      |
++----------+-----------+
+           | HTTP to local API
+           v
++----------------------+
+|   Ollama Runtime     |
+| localhost:11434      |
++----------+-----------+
+           v
++----------------------+
+|     llama3.2:3b      |
+| Local model inference|
++----------+-----------+
+           | assistant message
+           v
++----------------------+
+|   StrOutputParser    |
++----------+-----------+
+           v
++----------------------+
+|   Text to the user   |
++----------------------+
 ```
 
-## Execution flow
+## 2. Responsibilities
+| Component | Responsibility |
+|---|---|
+| CLI | Collects runtime input |
+| ChatPromptTemplate | Creates system and human messages |
+| ChatOllama | Adapts LangChain calls to Ollama chat API |
+| Ollama runtime | Loads and serves the model |
+| llama3.2:3b | Generates the response |
+| StrOutputParser | Extracts response text |
 
-1. `load_dotenv()` loads environment variables from the `.env` file.
-2. The application checks that `GOOGLE_API_KEY` is available.
-3. The user provides a topic, target audience, and writing style.
-4. `ChatPromptTemplate` combines the system instructions and user-provided values into chat messages.
-5. `ChatGoogleGenerativeAI` sends the messages to the configured Gemini model.
-6. `StrOutputParser` converts the model response into a string.
-7. The application displays the result.
+## 3. Request flow
+1. User enters topic, audience, and style.
+2. `ChatPromptTemplate` inserts values into structured messages.
+3. LCEL passes messages to `ChatOllama`.
+4. `ChatOllama` sends the request to Ollama.
+5. Ollama performs inference with the selected model.
+6. The response returns through LangChain.
+7. `StrOutputParser` extracts text for the CLI.
 
-## LCEL pipeline
+## 4. Deployment boundary and security
+This exercise runs Python and Ollama on the same machine, using `http://localhost:11434`. If Ollama is moved to another host or exposed to a network, restrict access, add appropriate authentication/network controls, and use TLS across untrusted networks. Local inference alone does not guarantee end-to-end privacy: review logs, telemetry, plugins, and other integrations.
 
-```python
-chain = prompt | llm | StrOutputParser()
-```
+## 5. Cloud alternative
+A cloud implementation replaces the local adapter/runtime endpoint with a provider-specific LangChain integration and credentials. Prompt and parser stages can remain similar. Prompts are sent to the provider, so assess retention, residency, access, and contractual controls.
 
-The pipe operator composes runnable components into a sequence. The output of each component becomes the input to the next component.
+## 6. Hybrid deployment
+A production system may route requests to local or cloud models based on sensitivity, complexity, latency, availability, and cost. Routing must be explicit, tested, and observable. Do not automatically send sensitive input to a cloud fallback without approved policy.
 
-## Main components
-
-### ChatPromptTemplate
-
-Defines a reusable chat prompt with message roles and runtime input variables.
-
-### ChatGoogleGenerativeAI
-
-Connects the pipeline to Google's Gemini chat model.
-
-### StrOutputParser
-
-Extracts text from the model response, giving the next component or calling application a plain string.
-
-### LCEL
-
-LangChain Expression Language provides a declarative way to compose runnable components using operators such as `|`.
-
-## Design boundaries
-
-This chapter demonstrates one linear prompt pipeline. It does not implement conversation history, retrieval, tools, branching workflows, automated evaluations, or production prompt versioning.
+## 7. Operational considerations
+Model/runtime versioning; hardware and capacity planning; latency and throughput benchmarks; concurrency and queueing; endpoint security; prompt/model version tracking; evaluation; and graceful handling of unavailable runtime or missing models.

@@ -1,80 +1,64 @@
-"""Chapter 04: Prompt pipelines with LangChain and Gemini.
-
-Run:
-    python code.py
-
-Configuration:
-    GOOGLE_API_KEY and GEMINI_MODEL are loaded from .env using load_dotenv().
-"""
+"""Chapter 04: Prompt pipelines with LangChain and a local Ollama model."""
 
 import os
+import sys
 
 from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_ollama import ChatOllama
 
 
-def build_prompt_pipeline():
-    """Compose a reusable prompt, chat model, and output parser."""
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            (
-                "system",
-                "You are a clear and practical technical educator. "
-                "Adapt explanations to the requested audience and writing style. "
-                "Use accurate terminology and helpful examples.",
-            ),
-            (
-                "human",
-                "Explain the following topic.\n\n"
-                "Topic: {topic}\n"
-                "Target audience: {audience}\n"
-                "Writing style: {style}\n\n"
-                "Structure the response with a short introduction, "
-                "key concepts, a practical example, and a brief summary.",
-            ),
-        ]
-    )
+def build_chain():
+    """Create a prompt -> local chat model -> string parser pipeline."""
+    load_dotenv()
+    model_name = os.getenv("OLLAMA_MODEL")
+    base_url = os.getenv("OLLAMA_BASE_URL")
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    llm = ChatGoogleGenerativeAI(
-        model=model_name,
-        temperature=0.3,
-    )
-
-    # LCEL composes the prompt, model, and parser into one runnable pipeline.
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", "You are a clear, accurate, and practical technical educator. "
+                   "Explain concepts at the requested level. If uncertain, say so."),
+        ("human", "Explain {topic} for {audience}. Use a {style} style. "
+                  "Include a short example where useful."),
+    ])
+    llm = ChatOllama(model=model_name, base_url=base_url, temperature=0.3)
     return prompt | llm | StrOutputParser()
 
 
-def main() -> None:
-    # Load environment variables from the .env file, if present.
+def main():
     load_dotenv()
+    print("Chapter 04 - Prompt Pipelines with LangChain and Ollama")
+    print("Model:", os.getenv("OLLAMA_MODEL"))
+    print("Type 'exit' at any prompt to quit.\n")
+    try:
+        chain = build_chain()
+    except Exception as exc:
+        print(f"Unable to initialize pipeline: {exc}")
+        sys.exit(1)
 
-    if not os.getenv("GOOGLE_API_KEY"):
-        raise RuntimeError(
-            "GOOGLE_API_KEY was not found. Add it to the .env file."
-        )
-
-    topic = input("Topic: ").strip()
-    audience = input("Target audience: ").strip()
-    style = input("Writing style: ").strip()
-
-    if not topic or not audience or not style:
-        raise ValueError("Topic, target audience, and writing style are required.")
-
-    chain = build_prompt_pipeline()
-
-    print("\nGenerating response...\n")
-    result = chain.invoke(
-        {
-            "topic": topic,
-            "audience": audience,
-            "style": style,
-        }
-    )
-
-    print(result)
+    while True:
+        topic = input("Topic: ").strip()
+        if topic.lower() in {"exit", "quit"}:
+            break
+        if not topic:
+            print("Please enter a topic.\n")
+            continue
+        audience = input("Audience (e.g., software engineers, students): ").strip()
+        if audience.lower() in {"exit", "quit"}:
+            break
+        style = input("Style (simple, detailed, practical): ").strip()
+        if style.lower() in {"exit", "quit"}:
+            break
+        style = style
+        try:
+            result = chain.invoke({"topic": topic, "audience": audience, "style": style})
+            print("\n--- Response ---")
+            print(result)
+            print("----------------\n")
+        except Exception as exc:
+            print("Request failed. Check that Ollama is running, the model is downloaded, "
+                  "and OLLAMA_BASE_URL is correct.")
+            print(f"Details: {exc}\n")
 
 
 if __name__ == "__main__":

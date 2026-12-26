@@ -1,63 +1,35 @@
 # Chapter 04 – Quick Revision
 
-## Core pipeline
+## Core flow
+```python
+chain = prompt | llm | StrOutputParser()
+result = chain.invoke({"topic": "...", "audience": "...", "style": "..."})
+```
+- `ChatPromptTemplate`: builds structured messages.
+- `ChatOllama`: calls a model served by Ollama.
+- `StrOutputParser`: extracts plain text.
+- LCEL: composes runnables with `|`.
 
-**Input values → Prompt template → Chat model → Output parser → Result**
-
-## Key components
-
-| Component | Responsibility |
-|---|---|
-| `ChatPromptTemplate` | Creates structured chat prompts |
-| `ChatGoogleGenerativeAI` | Invokes Gemini |
-| `StrOutputParser` | Converts model output to a string |
-| LCEL `\|` | Composes runnable components |
-| `load_dotenv()` | Loads environment variables from `.env` |
-
-## Prompting techniques
-
-- **Zero-shot:** Instructions without examples.
-- **One-shot:** One example.
-- **Few-shot:** Multiple examples.
-- **Partial variables:** Preconfigure reusable prompt values.
-- **Prompt routing:** Select a prompt based on the request.
-
-## Pipeline composition
-
-- **Sequential:** Output of one stage feeds the next.
-- **Parallel:** Independent branches run on the same input.
-- **RunnableLambda:** Wraps custom Python logic as a runnable.
-- **RunnablePassthrough:** Passes input through a pipeline.
-
-## Output parsing
-
-- `StrOutputParser`: Plain text.
-- `JsonOutputParser`: JSON-compatible output parsing.
-- `PydanticOutputParser`: Parsing against a Pydantic schema.
-
-## Environment setup
-
+## Ollama commands
 ```bash
-cp .env.example .env
+ollama --version
+ollama pull llama3.2:3b
+ollama list
+ollama run llama3.2:3b
 ```
+Default local API: `http://localhost:11434`.
 
-Add the API key to `.env`:
-
-```dotenv
-GOOGLE_API_KEY=your_google_api_key
-GEMINI_MODEL=gemini-2.5-flash
-```
-
-Run:
-
+## Install dependencies
 ```bash
-python code.py
+python -m pip install -r requirements.txt
 ```
+
+## Local vs cloud
+- Local: you operate hardware and serving; can remain local and work offline after setup.
+- Cloud: provider operates serving; easier access to hosted models and managed scaling.
+- Local is not automatically secure or free.
+- Cloud requires assessment of provider terms, data handling, and network dependency.
+- Hybrid routing and fallback must respect data governance.
 
 ## Remember
-
-- Templates improve reuse and consistency.
-- LCEL connects runnable components.
-- Model output should be validated when applications depend on a specific structure.
-- Prompts should be versioned and tested.
-- Prompt instructions alone are not a security boundary.
+Ollama is the runtime. `llama3.2:3b` is the model. `ChatOllama` is the LangChain integration. LCEL composes prompt, model, and parser.

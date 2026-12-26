@@ -1,222 +1,418 @@
-# Chapter 04 – Summary
+# Chapter 04 – Summary: Prompt Pipelines with LangChain and Ollama
 
-## 1. What is a Prompt?
+## 1. Why prompt pipelines?
 
-A prompt is the input provided to an LLM to guide its response. It can contain instructions, context, examples, and the user's request.
+A prompt pipeline separates an LLM application into reusable stages: input preparation, prompt construction, model invocation, and output processing. This improves readability, reuse, testability, and maintainability.
 
-Prompt quality influences how clearly and consistently a model responds.
+## 2. Core components
 
-## 2. What is Prompt Engineering?
-
-Prompt engineering is the practice of designing and refining prompts to guide an LLM toward useful outputs.
-
-It includes defining the task, providing context, specifying constraints, and describing the expected response format.
-
-## 3. What is a Prompt Template?
-
-A prompt template is a reusable structure containing fixed instructions and variable placeholders.
-
-Instead of writing a new prompt for every request, an application supplies different values to the same template.
-
-```python
-from langchain_core.prompts import ChatPromptTemplate
-
-prompt = ChatPromptTemplate.from_template(
-    "Explain {topic} for a {audience} audience."
-)
-
-formatted_prompt = prompt.invoke(
-    {
-        "topic": "RAG",
-        "audience": "beginner",
-    }
-)
-```
-
-## 4. What is ChatPromptTemplate?
-
-`ChatPromptTemplate` creates structured chat prompts containing different message roles, such as system and human messages.
-
-```python
-prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", "You are a helpful technical assistant."),
-        ("human", "Explain {topic}."),
-    ]
-)
-```
-
-## 5. What is LCEL?
-
-LangChain Expression Language (LCEL) is a way to compose LangChain runnable components into sequences and more complex workflows.
-
-The pipe operator (`|`) passes the output of one component to the next.
+- **ChatPromptTemplate:** creates structured chat messages from a template and runtime variables.
+- **ChatOllama:** LangChain chat-model integration for models served by Ollama.
+- **Ollama:** local runtime that manages model downloads and exposes an API.
+- **StrOutputParser:** extracts plain text from the model message.
+- **LCEL:** LangChain Expression Language for composing runnables.
 
 ```python
 chain = prompt | llm | StrOutputParser()
 ```
 
-## 6. What is StrOutputParser?
+## 3. Understanding LCEL (LangChain Expression Language)
 
-`StrOutputParser` converts a model response into plain text.
+### 3.1 What is LCEL?
 
-It is useful when the application needs a string rather than the full model response object.
+LCEL stands for **LangChain Expression Language**. It provides a declarative way to connect different LangChain components into a single executable pipeline.
 
-## 7. Prompt Pipeline Execution
+Instead of manually invoking every component and passing outputs between them, LCEL allows us to connect components using the pipe (`|`) operator.
 
-The Chapter 04 implementation follows this sequence:
-
-1. Accept runtime input values.
-2. Format the prompt using `ChatPromptTemplate`.
-3. Invoke the Gemini chat model.
-4. Parse the model response using `StrOutputParser`.
-5. Return the final text.
-
-## 8. Advanced Concepts – Prompt Design and Pipeline Composition
-
-The basic pipeline uses one prompt template, one chat model, and one output parser. More advanced applications can use specialized prompting techniques and compose multiple runnable components.
-
-### 8.1 System and Human Messages
-
-Chat prompts commonly use different message roles.
-
-- **System message:** Defines the assistant's behavior, role, and constraints.
-- **Human message:** Contains the user's request or input.
-- **AI message:** Represents model-generated content.
-- **Tool message:** Represents a tool's returned result in a tool-enabled workflow.
-
-Separating instructions from user input makes prompts easier to maintain and understand.
-
-### 8.2 Few-Shot Prompting
-
-Few-shot prompting provides examples of the expected input and output format inside the prompt.
-
-The model uses these examples as guidance for the current task.
-
-**Example use cases:**
-- Classifying support tickets.
-- Extracting information in a consistent format.
-- Rewriting text according to a defined style.
-- Mapping natural-language requests to categories.
-
-Few-shot examples guide model behavior but do not guarantee exact outputs.
-
-### 8.3 Zero-Shot and One-Shot Prompting
-
-- **Zero-shot prompting:** Gives the model instructions without examples.
-- **One-shot prompting:** Provides one example.
-- **Few-shot prompting:** Provides multiple examples.
-
-Use examples when the expected behavior or output format is difficult to describe using instructions alone.
-
-### 8.4 Partial Prompt Variables
-
-Partial variables allow some prompt values to be fixed in advance, while other values are supplied at invocation time.
-
-This is useful when common instructions or configuration values are reused across requests.
+For example:
 
 ```python
-prompt = ChatPromptTemplate.from_template(
-    "Explain {topic} for a {audience} audience."
-)
+chain = prompt | llm | StrOutputParser()
+```
 
-configured_prompt = prompt.partial(audience="beginners")
+This creates a sequential pipeline where the output of one component becomes the input of the next component.
 
-messages = configured_prompt.invoke(
-    {"topic": "vector databases"}
+**Important:** The `|` operator here is not being used as a normal Python bitwise OR operation. LangChain uses it to compose runnable components.
+
+### 3.2 Understanding each component
+
+Consider the following chain:
+
+```python
+chain = prompt | llm | StrOutputParser()
+```
+
+There are three stages:
+
+**1. `prompt` – ChatPromptTemplate**
+
+- Accepts runtime input variables.
+- Replaces placeholders in the prompt template with actual values.
+- Generates structured chat messages for the LLM.
+
+Example:
+
+```python
+from langchain_core.prompts import ChatPromptTemplate
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a helpful AI assistant."),
+    ("human", "Explain {topic} in a simple way for {audience}.")
+])
+```
+
+If we provide:
+
+```python
+{
+    "topic": "Artificial Intelligence",
+    "audience": "beginners"
+}
+```
+
+The prompt component generates structured messages similar to:
+
+```text
+System: You are a helpful AI assistant.
+Human: Explain Artificial Intelligence in a simple way for beginners.
+```
+
+The output is a structured prompt, not a plain string.
+
+**2. `llm` – ChatOllama**
+
+- Receives the structured messages generated by the prompt.
+- Sends them to the Ollama service.
+- Ollama executes the locally installed `llama3.2:3b` model.
+- The model generates a response.
+- LangChain receives the response as an `AIMessage` object.
+
+Example:
+
+```python
+from langchain_ollama import ChatOllama
+
+llm = ChatOllama(
+    model="llama3.2:3b",
+    temperature=0.7
 )
 ```
 
-### 8.5 Output Parsers
+The model output is conceptually similar to:
 
-Output parsers transform model responses into a format that applications can consume.
+```python
+AIMessage(
+    content="Artificial Intelligence is the ability of machines to perform tasks that normally require human intelligence."
+)
+```
 
-Common examples include:
+The important point is that the LLM returns an `AIMessage` object, which contains the generated response and potentially additional metadata.
 
-- `StrOutputParser`: Produces plain text.
-- `JsonOutputParser`: Parses output into JSON-compatible data.
-- `PydanticOutputParser`: Parses output according to a Pydantic model schema.
+**3. `StrOutputParser()` – Output processing**
 
-Structured output still requires validation and error handling. A prompt requesting JSON does not, by itself, guarantee valid JSON.
+- Receives the `AIMessage` returned by the LLM.
+- Extracts its textual content.
+- Returns the result as a normal Python string.
 
-### 8.6 Sequential Chains
+Example:
 
-A sequential pipeline passes the output of one processing stage into another.
+```python
+from langchain_core.output_parsers import StrOutputParser
 
-For example:
+parser = StrOutputParser()
+```
 
-1. Generate an outline for a topic.
-2. Pass the outline to a second prompt.
-3. Expand the outline into a detailed explanation.
+Input:
 
-Sequential composition is useful when a task naturally has dependent stages.
+```python
+AIMessage(
+    content="Artificial Intelligence enables machines to perform tasks that typically require human intelligence."
+)
+```
 
-### 8.7 Parallel Runnable Pipelines
+Output:
 
-Parallel composition executes multiple runnable branches using the same input and collects their outputs.
+```python
+"Artificial Intelligence enables machines to perform tasks that typically require human intelligence."
+```
 
-For example, an application could generate a summary and a list of keywords in separate branches.
+This makes the response easier to print, store, process, or pass to another Python function.
 
-This can reduce orchestration complexity when the branches do not depend on one another.
+### 3.3 Step-by-step execution flow
 
-### 8.8 RunnableLambda and RunnablePassthrough
+When we execute:
 
-- `RunnableLambda` converts a Python function into a runnable component.
-- `RunnablePassthrough` passes input through a pipeline, often while preserving or assigning values.
+```python
+response = chain.invoke({
+    "topic": "Artificial Intelligence",
+    "audience": "beginners"
+})
+```
 
-These components help integrate custom Python logic into LCEL pipelines.
+The following sequence takes place:
 
-### 8.9 Prompt Routing
+```text
+             Runtime Input
+                   |
+                   v
+        ChatPromptTemplate
+                   |
+                   v
+        Structured Chat Messages
+                   |
+                   v
+              ChatOllama
+                   |
+                   v
+             Ollama Runtime
+                   |
+                   v
+           llama3.2:3b Model
+                   |
+                   v
+             AIMessage
+                   |
+                   v
+          StrOutputParser
+                   |
+                   v
+           Plain Python String
+```
 
-Prompt routing selects a prompt or processing path based on the type of request.
+**Execution breakdown:**
 
-For example:
-- Technical questions can use a technical explanation prompt.
-- Summarization requests can use a summarization prompt.
-- Email-writing requests can use an email drafting prompt.
+1. `chain.invoke()` receives the input dictionary.
+2. `ChatPromptTemplate` fills the prompt placeholders using the supplied values.
+3. `ChatOllama` receives the formatted messages and communicates with the Ollama API.
+4. Ollama runs the `llama3.2:3b` model and generates a response.
+5. LangChain receives the generated response as an `AIMessage`.
+6. `StrOutputParser()` extracts the textual content.
+7. The final result is returned as a Python string and stored in `response`.
 
-Routing is useful when one application supports multiple task types.
+### 3.4 What happens without LCEL?
 
-### 8.10 Prompt Versioning and Evaluation
+We can execute the same process manually by invoking each component separately.
 
-Prompts are application assets and should be managed like code.
+```python
+# Step 1: Prepare the prompt
+formatted_prompt = prompt.invoke({
+    "topic": "Artificial Intelligence",
+    "audience": "beginners"
+})
 
-Good practices include:
-- Store prompts in source control.
-- Track prompt changes and versions.
-- Test prompts with representative inputs.
-- Compare output quality across prompt versions.
-- Evaluate accuracy, consistency, relevance, and format compliance.
+# Step 2: Send the prompt to the LLM
+llm_response = llm.invoke(formatted_prompt)
 
-### 8.11 Prompt Injection Awareness
+# Step 3: Extract the text from AIMessage
+parser = StrOutputParser()
+response = parser.invoke(llm_response)
 
-Prompt injection occurs when untrusted input attempts to override the application's intended instructions or influence its behavior.
+print(response)
+```
 
-Important practices include:
-- Treat user-provided content and retrieved documents as untrusted data.
-- Keep application instructions separate from user content.
-- Do not rely on prompt wording as the only security control.
-- Validate outputs before sensitive actions.
-- Apply authorization and tool-level controls outside the prompt.
+This produces the same type of final output as the LCEL pipeline.
 
-## 9. Choosing the Right Prompting Technique
+However, we have to manage each invocation and intermediate variable ourselves.
 
-| Technique | Purpose | Example use |
+### 3.5 LCEL vs manual invocation
+
+| Aspect | LCEL | Manual invocation |
 |---|---|---|
-| Zero-shot | Instructions without examples | General explanations |
-| One-shot | One example | Simple formatting |
-| Few-shot | Multiple examples | Classification and extraction |
-| Partial variables | Reuse fixed prompt values | Standardized assistant roles |
-| Output parsing | Convert model output | Text or structured data |
-| Sequential pipeline | Chain dependent stages | Outline then expand |
-| Parallel pipeline | Run independent tasks | Summary and keywords |
-| Prompt routing | Select task-specific prompts | Multi-purpose assistants |
+| Component execution | Composed into one chain | Each component invoked separately |
+| Data passing | Automatically passes output to the next stage | Explicitly pass intermediate results |
+| Readability | Compact and declarative | More lines of code |
+| Reusability | Chain can be reused | Individual steps need to be coordinated |
+| Composition | Supports sequential and parallel composition | Requires manual orchestration |
 
-## 10. Key Takeaways
+### 3.6 Why use LCEL?
 
-- Prompt templates make prompts reusable.
-- Chat prompts separate instructions and user messages by role.
-- LCEL composes runnable components into pipelines.
-- Output parsers convert model responses into application-friendly formats.
-- Advanced prompting includes examples, partial variables, routing, and multi-stage composition.
-- Prompt testing, versioning, and input/output validation are important for reliable applications.
+LCEL becomes especially useful as LLM applications grow beyond a single prompt and model call.
+
+Key benefits:
+
+- **Composability:** connect prompts, models, parsers, and other runnable components.
+- **Reusability:** define a chain once and invoke it multiple times with different inputs.
+- **Readability:** express the workflow in a compact and understandable way.
+- **Streaming:** supported runnable chains can stream intermediate or final outputs.
+- **Parallel execution:** independent runnable branches can be executed concurrently.
+- **Extensibility:** custom Python functions and additional LangChain components can be integrated into a pipeline.
+
+**Key point:** We define the chain once and invoke it whenever needed.
+
+```python
+chain = prompt | llm | StrOutputParser()
+
+response = chain.invoke({
+    "topic": "Artificial Intelligence",
+    "audience": "beginners"
+})
+
+print(response)
+```
+
+The same chain can be reused with different inputs without rebuilding the pipeline.
+
+### 3.6.1 Why use LCEL instead of calling each component separately?
+
+LCEL allows us to define a reusable chain once and invoke it multiple times with different inputs.
+
+For example:
+
+```python
+chain = prompt | llm | StrOutputParser()
+
+response1 = chain.invoke(input1)
+response2 = chain.invoke(input2)
+response3 = chain.invoke(input3)
+```
+
+You define the pipeline once and invoke it with different inputs.
+
+**Why is this useful?**
+
+- **Reusability:** Define the pipeline once instead of connecting every component repeatedly.
+- **Less boilerplate:** LCEL automatically passes the output of one component to the next.
+- **Readability:** The complete workflow is visible in a single expression.
+- **Maintainability:** Changes to the pipeline can be made in one place.
+- **Extensibility:** Additional runnable components can be added as the application grows.
+
+**One important point:** The `|` operator here does not mean a normal Python bitwise OR operation. LangChain's runnable components implement composition behavior for this operator.
+
+### 3.6.2 What happens if we remove `StrOutputParser()`?
+
+Consider this chain:
+
+```python
+chain = prompt | llm
+
+response = chain.invoke(input_data)
+```
+
+The chain still works, but the output is different.
+
+| Chain | Returned output |
+|---|---|
+| `prompt \| llm \| StrOutputParser()` | Plain Python string |
+| `prompt \| llm` | `AIMessage` object |
+
+Without `StrOutputParser()`, the LLM response remains an `AIMessage` object. You can access its text using:
+
+```python
+response.content
+```
+
+With `StrOutputParser()`, the parser extracts that content automatically, so you can use the response directly as a string.
+
+**Remember:** The parser does not generate a new LLM response. It transforms the model's message into a simpler output representation.
+
+## 4. Local inference with Ollama
+
+Ollama makes it straightforward to run supported models on a workstation or self-managed machine. It manages model acquisition and serving and provides a local HTTP API. This chapter uses `llama3.2:3b`.
+
+```bash
+ollama --version
+ollama pull llama3.2:3b
+ollama list
+ollama run llama3.2:3b
+```
+
+Default local API: `http://localhost:11434`.
+
+Remember: Ollama is the runtime/server; `llama3.2:3b` is the model; `ChatOllama` connects LangChain to that service.
+
+## 5. Local vs cloud inference
+
+Local inference runs on infrastructure you operate. Cloud inference uses provider-managed serving and is accessed through an API.
+
+| Consideration | Local | Cloud |
+|---|---|---|
+| Infrastructure | You operate it | Provider operates serving |
+| Setup | Runtime, model download, hardware | Account, API access, integration |
+| Cost | Hardware, power, operations | Usually usage/subscription pricing |
+| Privacy | Can keep inference on controlled infrastructure | Data sent to provider; assess terms and controls |
+| Offline use | Possible after setup | Usually needs network |
+| Scale | Your capacity planning | Provider-managed scaling options |
+| Operations | You own upgrades and availability | Shared responsibility |
+
+## 6. When to choose each
+
+**Local:** learning, prototyping, offline workloads, data-local processing, or sustained workloads where owned compute may be economical.
+
+**Cloud:** rapid access to hosted models, managed serving capacity, variable traffic, or workloads where operating inference infrastructure is undesirable.
+
+**Hybrid:** use routing policies based on data classification, task complexity, quality, latency, availability, and cost. Do not silently send sensitive data to a cloud fallback.
+
+## 7. Pros and cons
+
+**Local advantages:** infrastructure control; potential offline operation; data can remain within controlled infrastructure; no per-request hosted API charge for local inference.
+
+**Local limitations:** hardware and operations are your responsibility; concurrency and throughput are capacity-bound; quality varies by model; upgrades, security, and availability are yours to manage.
+
+**Cloud advantages:** managed serving; access to provider models; less hardware administration; scaling options.
+
+**Cloud limitations:** usage charges; network/provider dependency; data governance assessment; provider limits and changes.
+
+Neither option is automatically free, secure, private, or more capable. Evaluate the complete deployment and its data flows.
+
+## 8. Advanced concepts
+
+### 8.1 Prompt templates and message roles
+System messages define behavior and constraints; human messages carry the request. Templates allow dynamic variables while keeping a consistent structure.
+
+### 8.2 Few-shot prompting
+Supply representative input/output examples to guide format or task behavior. Examples do not guarantee correctness.
+
+### 8.3 Partial prompt variables
+Pre-fill stable values and provide remaining variables at invocation time.
+
+### 8.4 Output parsers
+Convert model messages into predictable application representations. Structured parsing and validation help enforce shape, not factual correctness.
+
+### 8.5 Sequential runnable pipelines
+Connect stages so one output feeds the next. Keep intermediate data explicit and handle errors at each stage.
+
+### 8.6 Parallel runnable pipelines
+Run independent branches concurrently. Consider resource contention, particularly with smaller local hardware.
+
+### 8.7 RunnableLambda and RunnablePassthrough
+Wrap custom Python logic with `RunnableLambda` and pass existing input through a chain with `RunnablePassthrough`.
+
+### 8.8 Prompt and model routing
+Select prompts or models based on task, sensitivity, or capability. Routing logic should be tested and observable.
+
+### 8.9 Model configuration
+Temperature, output limits, context length, and runtime options affect response behavior, resource use, and latency. Supported parameters vary by model and integration.
+
+### 8.10 Prompt and model versioning
+Record prompt versions, model tags/digests where available, parameters, and dependency versions to improve reproducibility.
+
+### 8.11 Local inference capacity planning
+Consider model memory, context size, CPU/GPU capability, concurrent requests, and latency targets. Benchmark with representative workloads.
+
+### 8.12 Security and privacy
+A local endpoint is not automatically secure. Restrict network exposure, apply access controls, protect logs, review telemetry and model licenses, and verify that other application components do not transmit data externally.
+
+### 8.13 Local-to-cloud fallback
+Fallback can improve resilience but changes the data trust boundary. Require an approved data-classification and privacy policy before sending sensitive prompts to a cloud model.
+
+### 8.14 Evaluation before deployment
+Use representative tests to compare quality, groundedness, safety, latency, throughput, and cost. Do not choose a model based on one good response.
+
+## 9. Key takeaways
+
+- Prompt pipelines make LLM application steps composable.
+- LCEL uses `|` to connect runnables.
+- `prompt` prepares structured messages, `llm` generates an `AIMessage`, and `StrOutputParser()` extracts the plain text.
+- `chain.invoke()` executes the complete pipeline.
+- Ollama serves local models; `ChatOllama` connects LangChain to it.
+- Local and cloud inference have different cost, privacy, performance, and operational trade-offs.
+- Hybrid routing must respect data governance.
+- Evaluate prompts and models before production use.
+
+## 10. Further reading
+
+- [LangChain ChatOllama reference](https://reference.langchain.com/python/langchain-ollama/chat_models/ChatOllama)
+- [Ollama quickstart](https://docs.ollama.com/quickstart)
+- [Ollama FAQ](https://docs.ollama.com/faq)
+- [Ollama model library](https://ollama.com/library)
+- [LangChain Expression Language](https://python.langchain.com/docs/concepts/lcel/)

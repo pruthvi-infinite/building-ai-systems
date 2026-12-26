@@ -1,103 +1,95 @@
-# Chapter 04 – Interview Questions
+# Chapter 04 – Interview Questions: Prompt Pipelines, LangChain, and Ollama
 
-## 1. What is a prompt?
+## Fundamentals
 
-A prompt is the input provided to an LLM. It can include instructions, context, examples, and a user request.
+### 1. What is a prompt pipeline?
+A sequence of reusable components that prepares input, builds prompts, invokes a model, and processes the result.
 
-## 2. What is prompt engineering?
+### 2. Why use a pipeline instead of one large function?
+It separates responsibilities, improves reuse and testability, and makes stages easier to replace.
 
-Prompt engineering is the practice of designing and refining prompts to guide model behavior and improve response quality.
+### 3. What is `ChatPromptTemplate`?
+A LangChain component that creates structured chat messages from templates and variables.
 
-## 3. What is a prompt template?
+### 4. What is `StrOutputParser`?
+A parser that extracts text content from a model message response.
 
-A prompt template is a reusable prompt structure containing variables that are populated at runtime.
+### 5. What is LCEL?
+LangChain Expression Language, used to compose runnables. The `|` operator passes one stage's output to the next.
 
-## 4. What is the difference between PromptTemplate and ChatPromptTemplate?
+### 6. What does `prompt | llm | StrOutputParser()` do?
+It formats the prompt, invokes the LLM, and converts the result to plain text.
 
-`PromptTemplate` creates a text prompt. `ChatPromptTemplate` creates a structured sequence of chat messages with roles such as system and human.
+### 7. What is Ollama?
+A runtime for downloading, managing, and serving supported language models locally.
 
-## 5. What is LangChain Expression Language (LCEL)?
+### 8. Difference between Ollama and Llama 3.2?
+Ollama is the runtime/server. Llama 3.2 is a model family; `llama3.2:3b` identifies a model tag/variant.
 
-LCEL is a declarative way to compose LangChain runnable components into pipelines using operators such as the pipe operator (`|`).
+### 9. What is `ChatOllama`?
+The LangChain integration for calling chat models served by Ollama.
 
-## 6. What does the pipe operator do in LCEL?
+### 10. What is the default local Ollama API endpoint?
+`http://localhost:11434`.
 
-It passes the output of one runnable component as the input to the next component.
+### 11. Does local Ollama inference require a cloud API key?
+No. A local Ollama server can be called without a provider API key. Hosted cloud inference is a separate service.
 
-## 7. What is StrOutputParser?
+### 12. What if the model is not downloaded?
+Pull it with `ollama pull <model-tag>` and verify using `ollama list` before invoking it.
 
-It converts a model response into plain text so the application can consume the result as a string.
+## Advanced questions (13 onward)
 
-## 8. What is the difference between a prompt and a prompt pipeline?
+### 13. Key differences between local and cloud inference?
+Local runs on infrastructure you operate; cloud uses provider-managed serving. They differ in hardware responsibility, privacy boundary, cost, scalability, maintenance, model catalog, and network dependency.
 
-A prompt defines the input instructions and structure. A prompt pipeline connects the prompt with model invocation and other processing components to execute a complete workflow.
+### 14. Advantages of local inference?
+It can support data locality, offline use after setup, infrastructure control, experimentation, and avoiding per-request hosted API charges. Hardware and operations remain costs.
 
-## 9. What is zero-shot prompting?
+### 15. Disadvantages of local inference?
+You own hardware, capacity, upgrades, security, availability, and scaling. Performance and quality depend on model and compute.
 
-Zero-shot prompting asks the model to perform a task using instructions without providing examples.
+### 16. When choose a cloud LLM?
+When hosted model capability or managed/elastic capacity is important and the cost and data-governance requirements are acceptable.
 
-## 10. What is few-shot prompting?
+### 17. Is local inference automatically private and secure?
+No. Review endpoint exposure, logs, telemetry, application integrations, access controls, and host security.
 
-Few-shot prompting provides multiple examples in the prompt to demonstrate the expected behavior or output format.
+### 18. What is a hybrid LLM architecture?
+One that uses local and cloud models, routing requests by policy such as sensitivity, complexity, latency, quality, availability, and cost.
 
-## 11. What is the purpose of output parsers?
+### 19. What should be considered when sizing local inference hardware?
+Model memory, quantization, context length, CPU/GPU, RAM/VRAM, concurrent requests, latency targets, and system overhead.
 
-Output parsers transform model responses into formats that applications can consume, such as plain text or structured data.
+### 20. What is model quantization?
+Reducing numerical precision of model weights to often reduce memory and compute needs, potentially with quality trade-offs.
 
-## 12. What is the difference between sequential and parallel pipelines?
+### 21. How improve local inference latency?
+Benchmark first; consider smaller/quantized models, suitable GPU acceleration, shorter prompts/context, bounded output, warm-up, and reduced resource contention.
 
-A sequential pipeline passes the output of one stage into the next dependent stage. A parallel pipeline executes independent branches using the same input and collects their results.
+### 22. How make prompt pipelines reusable?
+Use templates with explicit variables, compose reusable runnables, separate configuration from code, and test stages and end-to-end behavior.
 
-## 13. What is one-shot prompting?
+### 23. What is prompt/model routing?
+Selecting a prompt or model based on request characteristics or policies. Routing must be tested, observable, and data-governance-aware.
 
-One-shot prompting provides a single example of the expected input and output to guide the model.
+### 24. How make LLM outputs more predictable?
+Use clear instructions, constrained formats, parsing/schema validation, suitable parameters, and evaluation. These reduce variability but do not guarantee truth.
 
-## 14. What are partial prompt variables?
+### 25. What should be versioned for reproducibility?
+Application code, prompt versions, model tag/digest where possible, inference parameters, dependency versions, and evaluation data.
 
-Partial variables are prompt values configured in advance, allowing the remaining variables to be supplied at runtime. They help reuse common instructions or settings.
+### 26. What risks arise when a local model falls back to cloud?
+Sensitive data may cross a new trust boundary. Fallback must follow approved data-classification and privacy policies.
 
-## 15. What is the difference between zero-shot, one-shot, and few-shot prompting?
+### 27. How evaluate a local model before production?
+Use representative tests to assess quality, correctness, safety, latency, throughput, resource use, and cost against acceptance criteria.
 
-- Zero-shot: No examples are provided.
-- One-shot: One example is provided.
-- Few-shot: Multiple examples are provided.
+### 28. Does local inference mean it is free?
+No. Hardware, electricity, storage, operations, engineering time, and opportunity cost remain.
 
-## 16. What is a sequential prompt pipeline?
+### 29. Difference between model serving and application orchestration?
+Serving loads and exposes model inference. Orchestration coordinates prompts, models, tools, parsers, business logic, and workflows.
 
-It is a pipeline in which the output of one stage becomes the input to a subsequent stage. For example, one prompt generates an outline and another expands it.
-
-## 17. What is parallel runnable composition in LangChain?
-
-Parallel composition executes multiple runnable branches using the same input and collects their outputs. It is useful for independent tasks such as generating a summary and keywords.
-
-## 18. What is RunnableLambda?
-
-`RunnableLambda` wraps a Python function so it can participate as a runnable component in an LCEL pipeline.
-
-## 19. What is RunnablePassthrough?
-
-`RunnablePassthrough` passes input through a pipeline without changing it. It can also be used with assignment patterns to preserve input fields while adding computed values.
-
-## 20. What is prompt routing?
-
-Prompt routing selects a prompt or processing path based on the incoming request. It is useful when an application supports different tasks that require different instructions.
-
-## 21. What is structured output?
-
-Structured output is a model response constrained or parsed into a defined format, such as JSON or a Pydantic schema. Applications should validate the result before relying on it.
-
-## 22. What is prompt injection?
-
-Prompt injection is an attempt by untrusted input to override or manipulate the intended instructions of an AI application. It requires layered controls beyond prompt wording alone.
-
-## 23. Why is prompt versioning important?
-
-Prompt versioning makes prompt changes traceable and testable. It helps teams compare behavior across versions and roll back changes that reduce quality.
-
-## 24. How would you evaluate a prompt?
-
-Test it with representative inputs and assess accuracy, relevance, consistency, instruction following, output format, and robustness against unexpected inputs.
-
-## 25. Why should prompts and user input be kept conceptually separate?
-
-Separating application instructions from untrusted user content makes prompt construction easier to reason about and supports safer handling. It is not a complete security boundary by itself.
+### 30. How secure an Ollama endpoint on a shared server?
+Avoid public exposure by default. Restrict network access, use appropriate authentication and TLS for remote access, monitor usage, and protect the host and logs.
