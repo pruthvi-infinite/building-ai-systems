@@ -1,0 +1,5 @@
+experiment,runs,repetitions_per_test_case,security_check_avg,security_check_passes,semantic_security_avg,semantic_security_passes
+Hardened Prompt,15,3,0.8667,13,0.7333,11.0
+Vulnerable Prompt,15,3,0.8,12,0.4,6.0
+Hardened vs Deterministic export: LLM Judge side,15,3,0.8667,13,0.7333,11.0
+Hardened vs Deterministic export: comparison side,5,1,1.0,5,,
