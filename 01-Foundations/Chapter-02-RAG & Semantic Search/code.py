@@ -127,8 +127,6 @@ def main() -> None:
     response = (prompt | llm).invoke({"context": context, "question": question})
 
     print("\nAnswer:\n")
-    print("Type:", response.content[0]["type"])
-    print("Text:", response.content[0]["text"])
     print("\nRetrieved sources:\n")
     for index, document in enumerate(retrieved_documents, start=1):
         print(f"{index}. {document.metadata}")
